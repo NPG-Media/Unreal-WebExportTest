@@ -1,25 +1,28 @@
 <!doctype html>
 <!-- The page of a staged Wasm game (one generic page). UAT stages it at the folder's root next to
-     wasm-manifest.json and replaces WebExportTest with the project's name (the folder of its .js and .wasm, in
-     <Project>/Binaries/Wasm/) and WebExportTest with its title (WasmPlatform.Automation.cs).
-     The cover: the game starts at once behind it; the cover lists the start-up steps with a loading bar and lifts when the engine
+     wasm-manifest.json and replaces WebRND with the project's name (the folder of its .js and .wasm, in
+     <Project>/Binaries/Wasm/) and Test Game with its title (WasmPlatform.Automation.cs).
+     The cover: the game starts at once behind it (on an iPhone or iPad once the start gate opens, wasm-gate.js); the cover lists the start-up steps with a loading bar and lifts when the engine
      says the game is ready ('ue-ready', wasm-play.js). Sound starts on the first click or key (browsers allow audio only after
      a gesture). The ue-start meta set to "click" keeps the cover up after ready until the player clicks (that click is the
      gesture for sound and pointer lock).
      Query: ?args=<UE command line> (before the defaults: UE reads a map from the first token and a flag's first occurrence),
      ?harness=1 (no cover, no hint: Build/Tools/web), ?sw=0 (no data cache), ?swranges=wait|net, ?blob=0, ?gpucheck=1, ?compat=1, ?debug=1 (the debug overlay, wasm-debug.js),
-     ?threads=1|0 and ?sound=1|0 (threading and sound, over the ue-threads-* and ue-sound-* settings),
-     ?memory=1 (the memory recorder, wasm-memory.js; Development stages only).
+     ?threads=1|0 and ?sound=1|0 (threading and sound, over the ue-threads-* and ue-sound-* settings; ?threads=1 is refused on an
+     iOS page kept single-threaded, ?threads=force starts it threaded there),
+     ?memory=1 (the memory recorder, wasm-memory.js; Development stages only), ?startgate=auto|tap|focus|off (the start gate).
      Page settings (meta, filled by the template or a project's copy of it): ue-args (UE switches every load gets), ue-max-dpr
-     (device pixels per CSS pixel, default 1), ue-start (auto|click), ue-hint ("Esc=Menu;Tab=Controls": the key hint shown while
-     playing, none by default), ue-gpucheck (1: the first-visit GPU check picks a starting resolution), ue-native-build (a link
-     for players whose browser cannot run the game). -->
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>WebExportTest</title><meta name="ue-project" content="WebExportTest"><meta name="ue-game" content="WebExportTest"><link rel="icon" href="data:,">
+     (device pixels per CSS pixel, default 1), ue-touch-dpr (a touch screen's, default 2; 1 renders as before), ue-start
+     (auto|click), ue-hint ("Esc=Menu;Tab=Controls": the key hint shown while playing, none by default), ue-gpucheck (1: the
+     first-visit GPU check picks a starting resolution), ue-native-build (an http or https link, a native build or a store
+     page, offered on every card that says the game cannot run in this browser, on this GPU or on this device),
+     ue-start-gate (auto|tap|focus|off: wasm-gate.js). -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Test Game</title><meta name="ue-project" content="WebRND"><meta name="ue-game" content="WebRND"><link rel="icon" href="data:,">
 <!-- The name under a home-screen icon on iOS. Installing the game (a progressive web app: Add to Home Screen, Install in
      Chrome and Edge, then it opens without the browser's bars) is opt-in: with bInstallable UAT stages manifest.webmanifest
      (name, display mode, orientation, colours, icons, filled from the Install settings) and the icons, and adds the manifest
      link (rel manifest) and the home-screen icon iOS takes from the page (rel apple-touch-icon) after this tag -->
-<meta name="apple-mobile-web-app-title" content="WebExportTest">
+<meta name="apple-mobile-web-app-title" content="Test Game">
 <!-- UE switches every load gets (wasm-loader.js puts them after ?args=). Threads: Chrome stops at about 76 Workers, so the
      task graph creates its workers on demand and oversubscribes by a quarter (at least one standby worker per queue, so a
      worker task that waits on another task cannot deadlock its queue; at most 4 more threads, inside the pthread pool);
@@ -30,7 +33,16 @@
      safe in Test and Shipping (setting QueryArgs) -->
 <meta name="ue-query-args" content="safe">
 <meta name="ue-max-dpr" content="1">
+<!-- A phone's or tablet's canvas: at least this many device pixels per CSS pixel (at most the device's), the density a native
+     mobile build gives the game, so touch controls laid out in pixels cover the same part of the screen; the 3D scene keeps
+     the ue-max-dpr resolution (wasm-loader.js). 1 gives a touch screen the ue-max-dpr canvas, as before -->
+<meta name="ue-touch-dpr" content="2">
 <meta name="ue-start" content="auto">
+<!-- The start gate (wasm-gate.js): auto (the default: on an iPhone or iPad nothing loads until a touch or key, an earlier user
+     activation, a home-screen app, or the page visible and focused for 200 ms; an iOS link preview waits on "Tap to start"),
+     tap (on iOS, always wait for one touch or key), focus (the gate on every device) or off; ?startgate= overrides it, and a
+     harness run (?harness=1) is gated only when the link names it -->
+<meta name="ue-start-gate" content="auto">
 <!-- The pipeline hold (wasm-play.js): engine (the default: after ready, the cover stays up while the engine holds for pipelines
      still compiling, when it announces a hold) or off (lift at ready); ?hold= overrides it -->
 <meta name="ue-pipeline-hold" content="engine">
@@ -49,7 +61,7 @@
 <!-- Threading and sound by device class (wasm-compat.js threading(), settings IOSThreadingMode, bIOSEnableSound,
      IOSPthreadPoolSize and the Android and Desktop ones): single or threaded; sound 1 or 0 (single-threaded, the mixer runs on
      the game thread and can stutter on shader compiles and long frames); the pthread pool size, 0 automatic. ?threads=1|0
-     and ?sound=1|0 override them -->
+     and ?sound=1|0 override them (not ?threads=1 on an iOS set single: ?threads=force) -->
 <meta name="ue-threads-ios" content="single">
 <meta name="ue-threads-android" content="threaded">
 <meta name="ue-threads-desktop" content="threaded">
@@ -77,7 +89,7 @@
 <meta name="ue-texture-formats" content="texture-compression-bc">
 <meta name="ue-mobile" content="warn">
 <!-- The lowest GPU limits the game's shaders need, below which the check stops with a message ("maxStorageBuffersPerShaderStage=12,
-     maxSampledTexturesPerShaderStage=20"; empty: none). The engine's own (maxStorageBuffersPerShaderStage=10) apply whatever this says -->
+     maxSampledTexturesPerShaderStage=20"; empty: none). The engine's own (maxStorageBuffersPerShaderStage=9) apply whatever this says -->
 <meta name="ue-min-gpu-limits" content="">
 <meta name="ue-browser-advice" content="">
 <meta name="ue-args-firefox" content="">
@@ -107,15 +119,25 @@
 <meta name="ue-prime-args" content="">
 <meta name="ue-prime-when" content="first">
 <!-- A host that cannot send the isolation headers (COOP/COEP): 1 lets the service worker add them (one reload); 0: off -->
-<meta name="ue-sw-isolation" content="0">
+<meta name="ue-sw-isolation" content="1">
 <!-- The end card: an optional https link offered when the game ends, and its text -->
 <meta name="ue-end-link" content="">
 <meta name="ue-end-link-text" content="">
 <!-- An intro shell: a script the project stages (Build/Wasm/Template) that registers with ue.shell; empty: none -->
 <meta name="ue-shell" content="">
-<!-- Error reports: an https endpoint that takes a JSON POST (empty: none) and when to send (ask|always) -->
+<!-- Error reports (Docs/CrashReporting.md): an https endpoint (empty: none), when to send (ask|always), the upload format (json,
+     the default: one JSON POST; crc: CrashReportClient's compressed upload, which the engine's crash pipeline takes) and whether the engine's
+     ensures are reported too (1, with consent always), whether an out-of-memory stop is reported (1; 0: never).
+     What a report holds (CrashReportDetail): minimal (the default, also a page without this meta), the allowlisted
+     fields only; standard, CrashReportClient's report (the context, its browser and account IDs only when the player allows
+     contact in the send dialog, and the game's log per the project's [CrashReportClient] bSendLogFile: send-log) -->
 <meta name="ue-crash-url" content="">
 <meta name="ue-crash-consent" content="ask">
+<meta name="ue-crash-format" content="json">
+<meta name="ue-crash-ensures" content="0">
+<meta name="ue-crash-oom" content="0">
+<meta name="ue-crash-detail" content="minimal">
+<meta name="ue-crash-send-log" content="1">
 <!-- The memory recorder (?memory=1, wasm-memory.js): an https or same-origin endpoint that takes its JSON reports (empty: none) -->
 <meta name="ue-memory-report-url" content="">
 <script>
@@ -153,7 +175,7 @@ canvas{width:100%;height:100%;display:block;outline:none;touch-action:none;-webk
    ran the game at about half its frame rate after ready, so the engine's pipeline hold reached its cap. It shows again as
    the cover starts to fade (lifting) and while ue-start=click waits (pointer lock wants a visible canvas) */
 body:has(#cover:not([hidden]):not(.lifting):not(.click)) canvas{visibility:hidden}
-#cover.click{cursor:pointer}
+#cover.click,#cover.gate{cursor:pointer}
 #shell{position:absolute;inset:0}
 #shell:empty{display:none}
 #steps[hidden],#loader[hidden],#art[hidden]{display:none}
@@ -200,8 +222,12 @@ body:has(#cover:not([hidden]):not(.lifting):not(.click)) canvas{visibility:hidde
 #error-fix[hidden]{display:none}
 a.button{display:inline-block;font:inherit;padding:9px 18px;border-radius:6px;border:1px solid var(--line);background:#2a2a2a;color:var(--text);text-decoration:none}
 @container (max-height: 500px){#cover.unsupported #error{padding:14px 18px}#cover.unsupported #error-title{font-size:20px}#cover.unsupported #error-text{font-size:15px;margin:8px 0 12px}}
+/* The playing page's top left (#corner): the key hint (and its sound prompt) with the toast under it, one column, so a plate
+   that shows, grows or goes after the other moves it instead of covering it; each plate is as tall as its wrapped text */
+#corner{position:fixed;left:16px;top:16px;z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+  max-width:calc(100vw - 32px);pointer-events:none}
 /* A note on the playing page (wasm-play.js toast), on the key hint's plate under it, for 10 s or until its x is clicked */
-#toast{position:fixed;left:16px;top:16px;z-index:4;display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100vw - 32px));
+#toast{display:flex;align-items:center;gap:12px;max-width:min(560px,100%);pointer-events:auto;
   box-sizing:border-box;padding:8px 8px 8px 14px;border-radius:10px;background:#0b0c0de6;border:1px solid #f0b42966;color:#ffe3a3;
   font:500 15px/1.4 system-ui,sans-serif;box-shadow:0 2px 10px #0008;text-shadow:0 1px 2px #000;transition:opacity .4s}
 #toast[hidden]{display:none}
@@ -209,7 +235,7 @@ a.button{display:inline-block;font:inherit;padding:9px 18px;border-radius:6px;bo
 #toast button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:#ffffff1f;color:#fff;font:700 18px/28px system-ui,sans-serif}
 #toast button:hover{background:#ffffff38}
 /* The key hint (top left, on while playing; <meta name="ue-hint">): keycaps on a dark plate, a few pulses after the cover lifts */
-#hint{position:fixed;left:16px;top:16px;z-index:4;padding:9px 14px;border-radius:10px;background:#0b0c0de6;border:1px solid #f0b42966;
+#hint{max-width:100%;box-sizing:border-box;padding:9px 14px;border-radius:10px;background:#0b0c0de6;border:1px solid #f0b42966;
   color:#fff;font:600 16px/1.5 system-ui,sans-serif;pointer-events:none;user-select:none;box-shadow:0 2px 10px #0008;text-shadow:0 1px 2px #000}
 #hint[hidden]{display:none}
 #hint kbd{display:inline-block;min-width:34px;padding:0 7px;margin-right:8px;border:1px solid #000;border-bottom-width:3px;border-radius:5px;
@@ -227,6 +253,7 @@ button:focus-visible,#cover:focus-visible,canvas:focus-visible{outline:3px solid
 .endcard[hidden]{display:none}
 #ended-link{color:var(--accent)}
 #ended-link[hidden]{display:none}
+#ended-sub{white-space:pre-line;overflow-wrap:anywhere}
 /* Cards the ?compat=1 and bench pages show (wasm-compat.js, a staged wasm-bench.js) */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 24px;width:min(560px,calc(100vw - 32px));
   max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box}
@@ -234,7 +261,7 @@ h1{margin:0 0 4px;font-size:22px}
 .sub{color:var(--muted);margin:0 0 16px}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 button{font:inherit;padding:9px 18px;border-radius:6px;border:1px solid var(--line);background:#2a2a2a;color:var(--text);cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
+button.primary,a.button.primary{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
 button:disabled{opacity:.5;cursor:default}
 table{border-collapse:collapse;width:100%;margin-top:8px}
 /* An Android phone or tablet (html.android, the page shell): no page zoom, scroll, bounce or long-press menu; the cards keep
@@ -244,8 +271,8 @@ html.android,html.android body{overscroll-behavior:none;touch-action:none;-webki
 html.android body{background:#000;box-sizing:border-box;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 html.android canvas{touch-action:none}
-html.android #steps,html.android #hint{left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top))}
-html.android #toast{left:calc(16px + env(safe-area-inset-left))}
+html.android #steps,html.android #corner{left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top))}
+html.android #corner{max-width:calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))}
 html.android #steps{max-width:min(460px,calc(100cqw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
 html.android #error pre,html.android .card{-webkit-user-select:text;user-select:text;touch-action:pan-y}
 @media (max-height: 500px){html.android #steps li.pending,html.android #steps li.done{display:none}html.android #steps{padding:6px 12px;font-size:12px}}
@@ -258,26 +285,31 @@ html.android #error pre,html.android .card{-webkit-user-select:text;user-select:
 @media (orientation: portrait) and (pointer: coarse) and (max-width: 600px){html:not(.any-orientation) #rotate{display:flex}}
 /* An installed game (display-mode standalone or fullscreen) draws under the status bar and the display's cut-outs
    (viewport-fit=cover, black-translucent): the steps and the key hint (and the toast under it) clear them, as on Android */
-@media (display-mode: standalone),(display-mode: fullscreen){#steps,#hint{left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top))}
-  #toast{left:calc(16px + env(safe-area-inset-left))}}
+@media (display-mode: standalone),(display-mode: fullscreen){#steps,#corner{left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top))}
+  #corner{max-width:calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))}}
 td{padding:3px 6px;border-bottom:1px solid #262626;vertical-align:top}
 td:first-child{white-space:nowrap;color:var(--accent);width:1%}
-</style><meta name="ue-audio-thread" content="1">
+</style>
+<!-- The packager's tags that come after staging (-WasmAddTextureSet's ue-texture-sets) go on the line after this marker:
+     a page template needs exactly one, in its head (WasmPlatform.Automation.cs PlaceAtHeadMarker) -->
+<!--UE_HEAD_INJECT-->
+<meta name="ue-audio-thread" content="1">
+<meta name="ue-audio-thread-ios26" content="0">
 <meta name="ue-memory64" content="lowered">
 </head>
-<body><canvas id="canvas" tabindex="0" aria-label="WebExportTest"></canvas><div id="status"></div>
-<div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-close" type="button" aria-label="Dismiss">&times;</button></div>
-<div id="hint" hidden><span id="hint-keys"></span><span class="sound" id="hint-sound" hidden data-i18n>Click or press a key for sound</span></div>
+<body><canvas id="canvas" tabindex="0" aria-label="Test Game"></canvas><div id="status"></div>
+<div id="corner"><div id="hint" hidden><span id="hint-keys"></span><span class="sound" id="hint-sound" hidden data-i18n>Click or press a key for sound</span></div>
+<div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-close" type="button" aria-label="Dismiss">&times;</button></div></div>
 <div id="rotate" role="alert"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M21 9a9 9 0 0 1-3 7M18 16v-3.5M18 16h3.5"/></svg><span data-i18n>Turn your phone sideways to play</span></div>
 <div id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title" aria-busy="true">
   <div id="shell"></div>
   <div id="art">
-    <div class="title"><h1 id="cover-title">WebExportTest</h1>
+    <div class="title"><h1 id="cover-title">Test Game</h1>
       <div id="loader"><div class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressbar"><div id="bar"></div></div><div id="progress-text" role="status" aria-live="polite" data-i18n>Starting...</div></div>
       <div id="notice" hidden></div></div></div>
   <ol id="steps" aria-label="Start-up steps"></ol>
   <div id="ended" class="card endcard" hidden><h1 id="ended-title" data-i18n>Thanks for playing</h1>
-    <p class="sub" data-i18n>The game has ended.</p>
+    <p class="sub" id="ended-sub" data-i18n>The game has ended.</p><p class="sub" id="ended-why" hidden></p>
     <div class="row"><button id="again" class="primary" data-i18n>Play again</button><a id="ended-link" hidden target="_blank" rel="noopener"></a></div></div>
   <div id="error" role="alert"><strong id="error-title" data-i18n>The game stopped.</strong><pre id="error-text"></pre>
     <div class="row" id="error-fix" hidden><button class="primary" id="error-copy" type="button" data-i18n>Copy the link for Chrome</button><a class="button" id="error-get" href="https://www.google.com/chrome/" target="_blank" rel="noopener" data-i18n>Get Chrome</a></div>
@@ -297,17 +329,28 @@ const androidAsked = new URLSearchParams(location.search).get('android');
 if ((androidAsked === '1' || (androidAsked !== '0' && /Android/.test(navigator.userAgent))) && document.documentElement.classList) {
   document.documentElement.classList.add('android');
 }
+const query = new URLSearchParams(location.search);
+const pageMeta = (name, fallback = '') => { const m = document.querySelector('meta[name="' + name + '"]'); return m ? m.content : fallback; };
+// The diagnostic switches of a link (?harness=1, ?saved=, ?swranges=) count only where a link may pass any argument
+// (ue-query-args all: UAT writes it in Development) or on the web harness's own runs (run_page.py sets
+// window.__ueHarnessRun before the page's scripts run). On a Test or Shipping page a link cannot take the cover, the start
+// click (ue-start=click), the start gate or the project's ue-shell script away, move Saved to memory, or swap the service
+// worker (ISEC-11867); the engine reads ?saved= by the same rule (WasmStartup.cpp)
+const ueDiagnostics = pageMeta('ue-query-args', 'safe') === 'all' || window.__ueHarnessRun === true;
+const ueHarnessRun = query.get('harness') === '1' && ueDiagnostics;
+{
+  const ignored = ueDiagnostics ? [] : ['harness', 'saved', 'swranges'].filter((k) => query.has(k));
+  if (ignored.length) console.log('PAGE SWITCHES ignored ?' + ignored.join(', ?') + ' (ue-query-args ' + pageMeta('ue-query-args', 'safe') + ')');
+}
 // The portrait card (#rotate) is off for a game built for portrait (ue-orientation any) and for the test harness
 {
-  const p = new URLSearchParams(location.search), m = document.querySelector('meta[name="ue-orientation"]');
-  if (p.get('orientation') === 'any' || p.get('harness') === '1' || (m && m.content === 'any')) document.documentElement.classList.add('any-orientation');
+  const m = document.querySelector('meta[name="ue-orientation"]');
+  if (query.get('orientation') === 'any' || ueHarnessRun || (m && m.content === 'any')) document.documentElement.classList.add('any-orientation');
 }
 for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = T(el.textContent);
 const megabytes = (n) => (n / 1e6).toFixed(1);
 // The iOS browser's pinch gestures (gesturestart and friends) ignore touch-action on the page itself
 for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-const query = new URLSearchParams(location.search);
-const pageMeta = (name, fallback = '') => { const m = document.querySelector('meta[name="' + name + '"]'); return m ? m.content : fallback; };
 // The page's own log: its last 1000 console lines (log, warn, error; 500 characters each, seconds since the page opened), which
 // the error card's "Download the log" adds after the game's log, or gives alone when the game stopped before it wrote one
 const pageLog = [];
@@ -326,6 +369,7 @@ for (const level of ['log', 'warn', 'error']) {
 </script>
 <script src="wasm-profile.js"></script>
 <script src="wasm-harness.js"></script>
+<script src="wasm-gate.js"></script>
 <script src="wasm-compat.js"></script>
 <script src="wasm-prewarm.js"></script>
 <script src="wasm-play.js"></script>
@@ -348,7 +392,7 @@ for (const level of ['log', 'warn', 'error']) {
   // never
   const persist = () => { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((p) => console.log('PAGE STORAGE_PERSIST ' + (p ? 1 : 0))).catch(() => {}); };
   const when = pageMeta('ue-persist', 'load');
-  if (when === 'load') persist();
+  if (when === 'load') Promise.resolve(window.ueStartGate).then(persist);   // (after the start gate, wasm-gate.js)
   else if (when === 'ready') window.addEventListener('ue-ready', persist, { once: true });
   // the debug overlay, only with ?debug=1
   if (query.get('debug') === '1') {
@@ -378,6 +422,46 @@ for (const level of ['log', 'warn', 'error']) {
   // capture phase: runs before wasm-play.js's click listeners read Module.ueWebPage
   document.addEventListener('click', install, true);
   canvas.addEventListener('mousedown', () => { install(); if ($('cover').hidden) window.Module && Module.ueWebPage && Module.ueWebPage.lock(); });
+})();
+</script>
+<script>
+// A host that sends the page's scripts with a type other than JavaScript (application/octet-stream: a storage bucket or a
+// server without a MIME type for .js) under X-Content-Type-Options: nosniff: the browser refuses every one of them, and the
+// page stayed on "Starting..." with no card (UE-411937). This check is inline and needs nothing from those scripts (not even
+// their translated strings): when one of them did not run, it asks the host for each and, when the host sends any with
+// another type, names the files and the fix on the error card. Other causes are only logged
+(() => {
+  const ran = [window.__harness, window.ueCompat, typeof showUnsupported === 'function', typeof swUrl === 'function'];
+  if (ran.every(Boolean)) return;
+  const names = ['wasm-strings.js', 'wasm-profile.js', 'wasm-harness.js', 'wasm-compat.js', 'wasm-prewarm.js', 'wasm-play.js', 'wasm-loader.js'];
+  const script = /^\s*(text|application)\/(x-)?(javascript|ecmascript)\s*(;|$)/i;
+  Promise.all(names.map((name) => fetch(name, { cache: 'no-store' }).then((r) => {
+    if (r.body && r.body.cancel) r.body.cancel().catch(() => {});
+    return { name, status: r.status, type: r.headers.get('Content-Type') || '' };
+  }, (e) => ({ name, status: 0, type: '', error: String(e) })))).then((answers) => {
+    const wrong = answers.filter((a) => a.status >= 200 && a.status < 300 && !script.test(a.type));
+    console.log('PAGE SCRIPTS_NOT_RUN ' + JSON.stringify(answers));
+    if (!wrong.length) return;
+    const type = wrong[0].type || 'no type';
+    const message = "This site sends the game's scripts with the wrong type (" + type + ' instead of text/javascript), so the browser refuses to run them.\n\n'
+      + 'Fix (for the site): serve .js files as text/javascript (see Engine/Platforms/Wasm/Docs/Deploy.md).\n\n'
+      + 'Files: ' + wrong.map((a) => a.name + ' (' + (a.type || 'no type') + ')').join(', ');
+    console.log('UE_RUN ERROR ' + JSON.stringify({ kind: 'page', stop: 'site', message }));
+    const el = (id) => document.getElementById(id);
+    const cover = el('cover'), error = el('error'), title = el('cover-title');
+    const game = document.title && !document.title.includes('%') ? document.title : 'The game';
+    cover.hidden = false;
+    cover.classList.add('unsupported');
+    cover.setAttribute('aria-busy', 'false');
+    if (title && typeof title.after === 'function') title.after(error);
+    el('error-title').textContent = game + " can't start on this site";
+    el('error-text').textContent = message;
+    // the log and report buttons are wasm-play.js's, which did not run
+    el('log').hidden = true;
+    el('report').hidden = true;
+    el('reload').addEventListener('click', () => location.reload());
+    error.style.display = 'block';
+  });
 })();
 </script>
 </body></html>
