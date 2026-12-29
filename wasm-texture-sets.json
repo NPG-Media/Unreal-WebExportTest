@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "sets": [
+    {"name": "bc", "features": ["texture-compression-bc"], "only": ["WebRND/Content/Paks/WebRND-Wasm.pak", "WebRND/Content/Paks/WebRND-Wasm.ucas", "WebRND/Content/Paks/WebRND-Wasm.utoc"]},
+    {"name": "astc", "features": ["texture-compression-astc"], "folder": "ASTC", "files": ["WebRND/Content/Paks/ASTC/WebRND-Wasm_ASTC.pak", "WebRND/Content/Paks/ASTC/WebRND-Wasm_ASTC.ucas", "WebRND/Content/Paks/ASTC/WebRND-Wasm_ASTC.utoc"]}
+  ]
+}
